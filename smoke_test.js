@@ -17,8 +17,8 @@ global.document = {
   querySelectorAll: ()=>[],
   createElement: ()=>fakeEl('ce'+Math.random()),
 };
-// ponytail: 斷言全以 W1＝2026-09-14 寫成；頁面 W1 順延 10-05 後在這裡釘死舊起點（週次是相對運算、起點不影響邏輯），下面另驗頁面預設值
-global.localStorage = { _d:{cfg:'{"start":"2026-09-14","vault":"StanleyInbox","path":"健身日誌/健身紀錄log.md"}',reset20261005:'1'}, getItem(k){return this._d[k]||null}, setItem(k,v){this._d[k]=v} };
+// ponytail: 斷言全以 W1＝2026-09-14 寫成；頁面 W1 順延 12-07 後在這裡釘死舊起點（週次是相對運算、起點不影響邏輯），下面另驗頁面預設值
+global.localStorage = { _d:{cfg:'{"start":"2026-09-14","vault":"StanleyInbox","path":"健身日誌/健身紀錄log.md"}',reset20261207:'1'}, getItem(k){return this._d[k]||null}, setItem(k,v){this._d[k]=v} };
 global.navigator = { clipboard:{ writeText:()=>Promise.resolve() } };
 global.location = { href:'', reload(){} };
 global.alert = ()=>{};
@@ -26,7 +26,7 @@ global.alert = ()=>{};
 // ponytail: 釘死 today＝2026-11-04（預設 cfg.start 下 W8 週三 REST），斷言不再隨真實日期漂移；頁面那行改寫時這裡同步改
 const PIN="const today=new Date();";
 let src = fs.readFileSync('index.html','utf-8').match(/<script>([\s\S]*)<\/script>/)[1];
-if(!src.includes("cfg.start='2026-10-05'")||!src.includes('{"start":"2026-10-05"')) throw new Error('頁面 W1 起點應為 2026-10-05');
+if(!src.includes("cfg.start='2026-12-07'")||!src.includes('{"start":"2026-12-07"')||!src.includes("'reset20261207'")) throw new Error('頁面 W1 起點應為 2026-12-07');
 if(!src.includes(PIN)) throw new Error('找不到 today 宣告，無法釘死時間');
 src = src.replace(PIN,"const today=new Date('2026-11-04T00:00:00');");
 const tests = `
@@ -36,8 +36,8 @@ assert(A(0,2)==='REST' && A(0,4)==='REST' && A(0,6)==='REST' && A(0,0)==='SUN', 
 assert(A(1,2)==='LOW' && A(1,4)==='UPP' && A(1,6)==='SAT' && A(1,0)==='SUN', 'W1 直接上肌力：二下肢／四上肢／六長課／日快走');
 assert(A(1,1)==='REST' && A(1,3)==='REST' && A(1,5)==='REST', '一三五 REST（既有 HIIT 套餐、不計 KPI）');
 assert(schedule(8)[6][0]==='SAT' && schedule(9)[6][0]==='SATGYM', 'W9 起週六換喬山');
-// 恢復期 2026-11-13～12-13（cfg.start=09-14 下：11-12＝W9 四、11-13＝W9 五、12-13＝W13 日、12-14＝W14 一）
-assert(A(9,4)==='UPP' && A(9,5)==='REC' && A(9,6)==='REC' && A(13,0)==='REC' && A(14,1)==='REST' && A(14,2)==='LOW', '恢復期邊界：前一天／後一天回原課表');
+// 恢復期 2026-11-13～12-06（cfg.start=09-14 下：11-12＝W9 四、11-13＝W9 五、12-06＝W12 日、12-07＝W13 一）
+assert(A(9,4)==='UPP' && A(9,5)==='REC' && A(9,6)==='REC' && A(12,0)==='REC' && A(13,1)==='REST' && A(13,2)==='LOW', '恢復期邊界：前一天／後一天回原課表');
 assert(W.REC.ex.join()==='hiit,stretch,jog' && !MUST.includes('REC'), '恢復期＝早間歇＋拉筋、晚超慢跑；不計 KPI');
 assert(W.REST.ex.join()==='db' && G.db && G.db.v.length===2, 'HIIT 套餐日只掛死蟲式卡（替代仰臥起坐、含教學影片）');
 assert(W.LOW.ex.slice(0,2).join()==='bd,er' && W.UPP.ex.slice(0,2).join()==='bd,er', '肌力日前兩項＝暖身');
@@ -140,6 +140,13 @@ VD=TD;
  assert(document.getElementById('wName').textContent.startsWith('恢復期') && !document.getElementById('wNote').textContent.includes('連續兩週'), '恢復期今日頁：出恢復課表、不跳連續兩週保險絲: '+document.getElementById('wNote').textContent);
  assert(document.getElementById('phaseBadges').innerHTML.includes('恢復期 第 2 天'), '恢復期徽章天數: '+document.getElementById('phaseBadges').innerHTML);
  REC.from=f; REC.to=t2;}
+// 新一輪 cfg.start=2026-12-07：週次、恢復期末日、喬山 W9＝2027-02-06
+{const st=cfg.start; cfg.start='2026-12-07'; const wo=d=>weekOf(new Date(d+'T00:00:00'));
+ assert(wo('2026-12-07')===1 && wo('2026-12-06')===0 && wo('2027-01-17')===6 && wo('2027-02-01')===9, '新起點週次 12-07＝W1、12-06＝W0、01-17＝W6、02-01＝W9');
+ assert(inRec('2026-12-06') && !inRec('2026-12-07'), '12-06 是恢復期最後一天、12-07 不是');
+ assert(dayKeys(0,0).join()==='REC' && dayKeys(1,1).join()==='REST' && dayKeys(1,2).join()==='LOW', '12-06＝REC、12-07 週一回 REST（W1）、12-08 週二＝LOW 不是 REC');
+ assert(dayKeys(9,6).join()==='SATGYM' && dayKeys(8,6).join()==='SAT', '2027-02-06（W9 週六）＝SATGYM、2027-01-30＝SAT');
+ cfg.start=st;}
 // 導引卡：除有氧/休息外每動作都要有卡+至少1支影片
 Object.keys(EX).filter(k=>!NOWT.includes(k)).forEach(k=>{
   assert(G[k]&&G[k].s&&G[k].e&&G[k].r, '缺導引卡: '+k);
